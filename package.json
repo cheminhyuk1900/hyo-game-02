@@ -1,0 +1,11 @@
+{
+  "name": "hyo-game-02",
+  "version": "0.1.0",
+  "description": "두 번째 웹게임",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "license": "UNLICENSED"
+}
