@@ -1,7 +1,7 @@
 {
   "name": "hyo-game-02",
   "version": "0.1.0",
-  "description": "두 번째 웹게임",
+  "description": "웨이브 온 - 몬스터를 잡고 무기를 얻는 탑다운 액션 웹게임",
   "private": true,
   "type": "module",
   "scripts": {
