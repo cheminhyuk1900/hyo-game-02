@@ -144,3 +144,4 @@ section { position: absolute; inset: 0; }
 #reward-list.two .reward p { font-size: 11px; }
 #reward-list.two .reward .gold-btn { min-width: 0; width: 100%; font-size: 13px; }
 #reward-list.two .icon-wrap { width: 84px; height: 84px; }
+.sheet .hint { font-size: 11px; line-height: 1.6; opacity: .8; margin: 8px 0 0; }

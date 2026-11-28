@@ -4,7 +4,7 @@ import { createRun, waveConfig, isBossWave, registerKill, rewardOptions, equipRe
 import * as art from './art.js';
 import { drawWeapon, drawWeaponIcon } from './weapons-art.js';
 import { W, H, BOUNDS, SPAWNS, PLAYER_START, PROPS, resolveCollisions, drawProp, drawGround, drawAtmosphere, drawMenuBackdrop } from './world.js';
-import { sfx, playBgm, stopBgm, unlockAudio, setSound } from './sound.js';
+import { sfx, playBgm, unlockAudio, setSound, pauseAudio } from './sound.js';
 import { loadSave, writeSave, resetSave, levelOf, markSeen } from './storage.js';
 
 const $ = (s) => document.querySelector(s);
@@ -789,7 +789,9 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => input.keys.delete(e.code));
 addEventListener('blur', () => { input.keys.clear(); pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-addEventListener('pointerdown', unlockAudio, { capture: true });
+// 휴대폰·Safari는 손을 뗄 때(pointerup·touchend·click)만 '사용자 동작'으로 인정한다
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(ev, unlockAudio, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => pauseAudio(document.hidden));
 
 // 방향 패드
 const pad = $('#pad'), knob = $('#pad-knob');
@@ -823,6 +825,7 @@ document.querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => { sf
 document.querySelectorAll('#dex .tabs button').forEach((b) => (b.onclick = () => { dexTab = b.dataset.tab; sfx('click'); renderDex(); }));
 $('#opt-sfx').onchange = (e) => { save.sound.sfx = e.target.checked; setSound(save.sound); writeSave(save); };
 $('#opt-bgm').onchange = (e) => { save.sound.bgm = e.target.checked; setSound(save.sound); writeSave(save); if (save.sound.bgm) playBgm('menu'); };
+$('#sound-test').onclick = () => { unlockAudio(); setTimeout(() => sfx('reward'), 120); };
 $('#reset-btn').onclick = () => { if (confirm('레벨, 기록, 도감을 모두 지울까요?')) { save = resetSave(); setSound(save.sound); closeSheet('settings'); renderMenu(); } };
 $('#pause-btn').onclick = () => { sfx('click'); pause(); };
 $('#resume-btn').onclick = () => { sfx('click'); resume(); };

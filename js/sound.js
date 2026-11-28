@@ -17,11 +17,39 @@ function ctx() {
   return ac;
 }
 
-// 첫 클릭·터치 때 호출 (브라우저 자동 재생 제한)
-export function unlockAudio() {
-  const a = ctx();
-  if (a && a.state === 'suspended') a.resume();
+// 무음 WAV (아이폰 무음 스위치를 켜 둬도 소리가 나게 하는 용도)
+function silentWavUrl() {
+  const n = 4000, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
 }
+let silentEl = null;
+
+// 사용자가 화면을 누르거나 키를 칠 때마다 호출한다 (브라우저 자동 재생 제한 해제).
+// 오디오 장치는 이때 처음 만든다. 페이지가 열리자마자 만들면 일부 브라우저에서 잠긴 채로 남는다.
+export function unlockAudio() {
+  const first = !ac;
+  const a = ctx();
+  if (!a) return;
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'; // iOS 17+: 무음 스위치 무시
+    else if (!silentEl) { silentEl = new Audio(silentWavUrl()); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); }
+    if (silentEl && silentEl.paused) silentEl.play().catch(() => {});
+  } catch { /* 무시 */ }
+  if (a.state !== 'running') {
+    a.resume().then(() => { if (bgm.wanted && !bgm.timer) playBgm(bgm.wanted); }).catch(() => {});
+    // 오래된 iOS: 빈 소리를 한 번 재생해야 풀린다
+    const b = a.createBuffer(1, 1, 22050), src = a.createBufferSource();
+    src.buffer = b; src.connect(a.destination); src.start(0);
+  }
+  if (first && bgm.wanted) playBgm(bgm.wanted);
+}
+
+export const audioState = () => (ac ? ac.state : 'none');
 
 export function setSound({ sfx, bgm: music }) {
   if (sfx !== undefined) enabled.sfx = sfx;
@@ -77,7 +105,8 @@ const SFX = {
 };
 
 export function sfx(name) {
-  if (!enabled.sfx || !ctx() || ac.state !== 'running') return;
+  if (!enabled.sfx || !ac) return;
+  if (ac.state !== 'running') { ac.resume().catch(() => {}); return; }
   SFX[name]?.(ac.currentTime + 0.005);
 }
 
@@ -122,7 +151,7 @@ function scheduleStep(t, step) {
 
 export function playBgm(mode) {
   bgm.wanted = mode;
-  if (!enabled.bgm || !ctx()) return;
+  if (!enabled.bgm || !ac) return; // 첫 터치 전이면 기억만 해 두고 unlockAudio에서 시작
   if (bgm.mode === mode && bgm.timer) return;
   stopLoop();
   bgm.mode = mode; bgm.step = 0; bgm.nextTime = ac.currentTime + 0.1;
@@ -136,9 +165,15 @@ export function playBgm(mode) {
   }, 80);
 }
 
+export function pauseAudio(paused) {
+  if (!ac) return;
+  if (paused) { ac.suspend().catch(() => {}); silentEl?.pause(); }
+  else unlockAudio();
+}
+
 function stopLoop() { if (bgm.timer) clearInterval(bgm.timer); bgm.timer = null; bgm.mode = null; }
 
 export function stopBgm() {
   stopLoop();
-  if (bgm.rain) { const r = bgm.rain; r.g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.5); r.src.stop(ac.currentTime + 0.6); bgm.rain = null; }
+  if (bgm.rain && ac) { const r = bgm.rain; r.g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.5); r.src.stop(ac.currentTime + 0.6); bgm.rain = null; }
 }
